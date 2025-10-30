@@ -1,5 +1,23 @@
 #!/bin/bash
 
+# New Relic specific script that will take a weave violation as a script parameter,
+# search the list defined below and curl and display the appropriate markdown
+# file to the terminal (via less).
+#
+# If the supplied parameter matches more than one weave violation, the script will
+# simply dump the weave violation and the associated github raw URL to the terminal.
+# For example:
+# ./weavev CLINIT
+#
+# CLINIT_FIELD_ACCESS_VIOLATION.md
+# https://raw.githubusercontent.com/newrelic/newrelic-java-agent/refs/heads/main/newrelic-weaver/src/main/resources/com/newrelic/weave/violation/CLINIT_FIELD_ACCESS_VIOLATION.md
+#
+# CLINIT_MATCHED_FIELD_MODIFICATION_UNSUPPORTED.md
+# https://raw.githubusercontent.com/newrelic/newrelic-java-agent/refs/heads/main/newrelic-weaver/src/main/resources/com/newrelic/weave/violation/CLINIT_MATCHED_FIELD_MODIFICATION_UNSUPPORTED.md
+# 
+# CLINIT_METHOD_ACCESS_VIOLATION.md
+# https://raw.githubusercontent.com/newrelic/newrelic-java-agent/refs/heads/main/newrelic-weaver/src/main/resources/com/newrelic/weave/violation/CLINIT_METHOD_ACCESS_VIOLATION.md
+
 VIOLATION_MAP="BOOTSTRAP_CLASS.md: https://raw.githubusercontent.com/newrelic/newrelic-java-agent/refs/heads/main/newrelic-weaver/src/main/resources/com/newrelic/weave/violation/BOOTSTRAP_CLASS.md
 CLASS_ACCESS_MISMATCH.md: https://raw.githubusercontent.com/newrelic/newrelic-java-agent/refs/heads/main/newrelic-weaver/src/main/resources/com/newrelic/weave/violation/CLASS_ACCESS_MISMATCH.md
 CLASS_EXTENDS_ILLEGAL_SUPERCLASS.md: https://raw.githubusercontent.com/newrelic/newrelic-java-agent/refs/heads/main/newrelic-weaver/src/main/resources/com/newrelic/weave/violation/CLASS_EXTENDS_ILLEGAL_SUPERCLASS.md
@@ -53,25 +71,24 @@ SKIP_IF_PRESENT.md: https://raw.githubusercontent.com/newrelic/newrelic-java-age
 UNEXPECTED_NEW_FIELD_ANNOTATION.md: https://raw.githubusercontent.com/newrelic/newrelic-java-agent/refs/heads/main/newrelic-weaver/src/main/resources/com/newrelic/weave/violation/UNEXPECTED_NEW_FIELD_ANNOTATION.md"
 
 if [ $# -eq 0 ]; then
-echo "usage: weavev <violation_name>"
-exit -1
+  echo "usage: weavev <violation_name>"
+  exit -1
 else
-MATCHING_LINES=$(echo "$VIOLATION_MAP" | grep -i "$@")
+  MATCHING_LINES=$(echo "$VIOLATION_MAP" | grep -i "$@")
 
-if [ -z "$MATCHING_LINES" ]; then
-echo "Error: violation name: '$@' not found." >&2
-exit 1
+  if [ -z "$MATCHING_LINES" ]; then
+    echo "Error: violation name: '$@' not found." >&2
+    exit 1
+  fi
+
+  MATCH_COUNT=$(echo "$MATCHING_LINES" | wc -l)
+
+  if [ "$MATCH_COUNT" -gt 1 ]; then
+    # Multiple matches found so just list the violations and associated URLs
+    echo "$MATCHING_LINES" | awk -F': ' '{ print $1; print "" $2; print "" }'
+  else
+    # curl the URL of the only match
+    URL=$(echo "$MATCHING_LINES" | grep -o "https://[^\"]*")
+    curl -s "$URL" | less
+  fi
 fi
-
-MATCH_COUNT=$(echo "$MATCHING_LINES" | wc -l)
-
-if [ "$MATCH_COUNT" -gt 1 ]; then
-# Multiple matches found so just list the violation and associated URL
-echo "$MATCHING_LINES" | awk -F': ' '{ print $1; print "" $2; print "" }'
-else
-# curl the only match's URL
-URL=$(echo "$MATCHING_LINES" | grep -o "https://[^\"]*")
-curl -s "$URL" | less
-fi
-fi
-
